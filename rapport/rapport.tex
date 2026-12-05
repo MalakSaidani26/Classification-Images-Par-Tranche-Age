@@ -1,0 +1,1697 @@
+% !TEX program = xelatex
+\documentclass[11pt,a4paper]{report}
+
+\usepackage{amsmath}
+\usepackage{fontspec}
+\setmainfont{Latin Modern Roman}
+\setsansfont{Latin Modern Sans}
+\setmonofont{Latin Modern Mono}[Scale=MatchLowercase]
+\usepackage{polyglossia}
+\setmainlanguage{french}
+
+\usepackage[a4paper,margin=2.5cm]{geometry}
+\usepackage{graphicx}
+\graphicspath{{figures/}{../figures/}}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{multirow}
+\usepackage{float}
+\usepackage{caption}
+\usepackage{xcolor}
+\usepackage{enumitem}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+\usepackage{listings}
+\usepackage{hyperref}
+
+\definecolor{bleu}{RGB}{31,78,121}
+\definecolor{gris}{RGB}{245,245,245}
+\hypersetup{colorlinks=true,linkcolor=bleu,urlcolor=bleu,citecolor=bleu,
+  pdftitle={Classification d'images par tranche d'âge},pdfauthor={Malak Saidani}}
+
+\titleformat{\chapter}[hang]{\bfseries\Huge\color{bleu}}{\thechapter}{0.6em}{}
+\titlespacing*{\chapter}{0pt}{-10pt}{25pt}
+\titleformat{\section}{\bfseries\Large\color{bleu}}{\thesection}{0.6em}{}
+\titleformat{\subsection}{\bfseries\large\color{bleu}}{\thesubsection}{0.6em}{}
+\captionsetup{font=small,labelfont=bf}
+\setlist{itemsep=2pt,topsep=4pt}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small Classification d'images : Enfant / Adulte / Âgé}
+\fancyhead[R]{\small Malak Saidani}
+\fancyfoot[C]{\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\lstset{
+  basicstyle=\ttfamily\scriptsize,
+  backgroundcolor=\color{gris},
+  commentstyle=\color{green!40!black},
+  keywordstyle=\color{bleu}\bfseries,
+  stringstyle=\color{red!50!black},
+  breaklines=true, breakatwhitespace=false,
+  frame=single, rulecolor=\color{gray!50},
+  numbers=left, numberstyle=\tiny\color{gray}, numbersep=6pt,
+  language=Python, showstringspaces=false, columns=fullflexible,
+  xleftmargin=1.5em, framexleftmargin=1.5em
+}
+
+\newcommand{\figw}[2]{\includegraphics[width=#1\textwidth]{#2}}
+
+\begin{document}
+
+%================ PAGE DE GARDE ================
+\begin{titlepage}
+\centering
+\vspace*{2.5cm}
+{\Large\scshape Projet Data Science\par}
+\vspace{1.5cm}
+\rule{\textwidth}{1.2pt}\par
+\vspace{0.6cm}
+{\fontsize{26}{32}\selectfont\bfseries\color{bleu} Classification d'images\\par tranche d'âge\par}
+\vspace{0.4cm}
+{\Large Enfant \textbullet\ Adulte \textbullet\ Âgé\par}
+\vspace{0.6cm}
+\rule{\textwidth}{1.2pt}\par
+\vspace{1.5cm}
+{\large Pipeline complet de Machine Learning classique\\
+(HOG, histogrammes de couleurs, KNN, Arbre de décision, Naive Bayes)\par}
+\vspace{3cm}
+{\large Réalisé par\par}
+\vspace{0.3cm}
+{\Huge\bfseries Malak Saidani\par}
+\vfill
+{\large Code source et documentation sur GitHub :\par}
+\vspace{0.3cm}
+{\small\url{https://github.com/MalakSaidani26/Classification-Images-Par-Tranche-Age.git}\par}
+\vspace*{1.5cm}
+\end{titlepage}
+
+\pagenumbering{roman}
+\tableofcontents
+\clearpage
+\listoffigures
+\listoftables
+\clearpage
+\pagenumbering{arabic}
+
+%================ 1. INTRODUCTION ================
+\chapter{Introduction}
+
+\section{Le problème}
+Dans ce projet, on part d'une image qui contient une personne et on veut savoir dans quelle tranche d'âge elle se trouve. Il y a trois possibilités, donc trois \emph{classes} :
+\begin{itemize}
+  \item \textbf{Enfant} (\texttt{child}) ;
+  \item \textbf{Adulte} (\texttt{adult}) ;
+  \item \textbf{Âgé} (\texttt{elderly}).
+\end{itemize}
+C'est un problème de \textbf{classification multi-classes} : pour chaque image, le modèle doit choisir une seule des trois étiquettes.
+
+\section{Les objectifs}
+Ce projet a un but pédagogique. Il permet de mettre en pratique toutes les étapes d'un projet de data science :
+\begin{enumerate}
+  \item préparer et nettoyer les données (images) ;
+  \item transformer chaque image en une liste de nombres utiles : les \emph{caractéristiques} (ou \emph{features}) ;
+  \item entraîner trois modèles classiques : \textbf{KNN}, \textbf{Arbre de décision} et \textbf{Naive Bayes} ;
+  \item choisir les bons réglages (hyperparamètres) avec un jeu de validation ;
+  \item mesurer les performances finales sur un jeu de test, puis comparer les modèles.
+\end{enumerate}
+
+\section{Les outils}
+Tout le travail est fait en \textbf{Python}, dans un notebook Jupyter (compatible Google Colab). Les bibliothèques utilisées sont : \texttt{numpy} et \texttt{pandas} (calculs et tableaux), \texttt{OpenCV} (traitement des images), \texttt{scikit-image} (descripteur HOG), \texttt{scikit-learn} (modèles et métriques), \texttt{matplotlib} et \texttt{seaborn} (graphiques).
+
+\section{Plan du rapport}
+Le chapitre~2 présente les données. Les chapitres~3 et~4 expliquent le prétraitement et l'extraction des caractéristiques. Le chapitre~5 décrit les trois modèles et le chapitre~6 présente le code commenté. Les résultats sont donnés au chapitre~7 et comparés au chapitre~8. Le chapitre~9 teste une nouvelle image et discute les limites, et le chapitre~10 conclut avec des perspectives. Le code complet se trouve en annexe~A.
+
+\section{Correspondance avec le cahier des charges}
+Le tableau suivant indique où trouver, dans ce rapport, chaque élément demandé.
+
+\begin{table}[H]
+\centering
+\begin{tabular}{clc}
+\toprule
+\textbf{N\textsuperscript{o}} & \textbf{Élément demandé} & \textbf{Où le trouver}\\
+\midrule
+1 & Introduction au problème & Chapitre~1\\
+2 & Description du dataset utilisé & Chapitre~2\\
+3 & Étapes de prétraitement des images & Chapitre~3\\
+4 & Méthodes d'extraction de caractéristiques & Chapitre~4\\
+5 & Code complet et commenté & Chapitre~6 (et annexe~A)\\
+6 & Résultats : tables, graphiques, matrices de confusion & Chapitre~7\\
+7 & Comparaison des modèles & Chapitre~8\\
+8 & Conclusion avec perspectives & Chapitre~10\\
+9 & Annexes avec l'intégralité du code & Annexe~A\\
+\bottomrule
+\end{tabular}
+\caption{Correspondance entre le cahier des charges et les chapitres du rapport.}
+\end{table}
+
+\section{Architecture du projet}
+La figure~\ref{fig:archi} résume le fonctionnement complet du projet, de la lecture des images jusqu'à la comparaison des modèles. Chaque case correspond à une étape détaillée dans les chapitres suivants.
+
+\begin{figure}[H]
+\centering
+\figw{1.0}{architecture_pipeline.png}
+\caption{Architecture du pipeline : du dataset Roboflow à la comparaison des trois modèles.}
+\label{fig:archi}
+\end{figure}
+
+Le pipeline suit un ordre précis pour éviter la fuite de données :
+\begin{itemize}
+  \item les caractéristiques (HOG et couleurs) sont calculées pour toutes les images, puis les données sont séparées en apprentissage, validation et test ;
+  \item le \texttt{StandardScaler} apprend uniquement sur l'apprentissage ;
+  \item la validation sert à choisir les hyperparamètres ;
+  \item le test n'est utilisé qu'une seule fois, à la fin.
+\end{itemize}
+
+\subsection*{Organisation du dépôt}
+\begin{table}[H]
+\centering
+\begin{tabular}{ll}
+\toprule
+\textbf{Fichier ou dossier} & \textbf{Contenu}\\
+\midrule
+\texttt{classification\_images.ipynb} & notebook principal (tout le pipeline)\\
+\texttt{requirements.txt} & bibliothèques Python nécessaires\\
+\texttt{.gitignore} & fichiers à ne pas publier (dataset, clés)\\
+\texttt{figures/} & graphiques utilisés dans le rapport\\
+\texttt{rapport/} & rapport LaTeX et PDF\\
+\texttt{README.md} & documentation du projet\\
+\bottomrule
+\end{tabular}
+\caption{Organisation des fichiers du projet.}
+\end{table}
+
+%================ 2. DATASET ================
+\chapter{Description du dataset}
+
+\section{Source des données}
+Les images viennent du jeu de données \textbf{Child / Adult / Elderly Classification} publié sur Roboflow Universe (licence libre pour un usage éducatif) :\\
+\url{https://universe.roboflow.com/kpz2/child-adult-elderly}.
+
+On utilise la \textbf{version 2} du dataset, téléchargée au format \textbf{YOLOv8}. Dans ce format, chaque image est accompagnée d'un fichier texte d'annotations. Chaque ligne de ce fichier décrit \emph{une personne} avec cinq nombres :
+\[
+\text{classe} \quad x_{centre} \quad y_{centre} \quad \text{largeur} \quad \text{hauteur}
+\]
+Les quatre derniers nombres sont compris entre 0 et 1 : ils donnent la position de la «~boîte~» (bounding box) autour de la personne, par rapport à la taille de l'image.
+
+\section{Les classes}
+Le fichier \texttt{data.yaml} fourni avec le dataset donne la correspondance entre les numéros et les noms des classes :
+
+\begin{table}[H]
+\centering
+\begin{tabular}{cll}
+\toprule
+\textbf{Numéro} & \textbf{Nom dans le dataset} & \textbf{Signification}\\
+\midrule
+0 & \texttt{adult} & Adulte\\
+1 & \texttt{child} & Enfant\\
+2 & \texttt{elderly} & Âgé\\
+\bottomrule
+\end{tabular}
+\caption{Correspondance entre les numéros de classe et les noms.}
+\end{table}
+
+\section{Chiffres importants}
+Le programme a trouvé \textbf{3\,749 images} dans le dataset. Une même image peut contenir plusieurs personnes, donc plusieurs boîtes. Pour avoir des classes bien équilibrées, on garde au maximum \textbf{1\,500 personnes par classe}. On obtient donc \textbf{4\,500 petites images} de personnes (appelées \emph{crops} dans la suite).
+
+\begin{table}[H]
+\centering
+\begin{tabular}{lr}
+\toprule
+\textbf{Élément} & \textbf{Valeur}\\
+\midrule
+Images trouvées dans le dataset & 3\,749\\
+Personnes gardées (crops) & 4\,500\\
+Adultes & 1\,500\\
+Enfants & 1\,500\\
+Âgés & 1\,500\\
+\bottomrule
+\end{tabular}
+\caption{Résumé du jeu de données utilisé.}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\figw{0.55}{distribution_classes.png}
+\caption{Nombre d'images par classe : les trois classes sont parfaitement équilibrées.}
+\end{figure}
+
+\paragraph{Remarque importante.} Comme le plafond de 1\,500 personnes par classe est atteint dès la lecture du dossier \texttt{train} de Roboflow, les 4\,500 crops viennent tous de ce dossier. Les dossiers \texttt{valid} et \texttt{test} d'origine ne sont donc pas utilisés. La séparation en apprentissage, validation et test est refaite ensuite par le programme (voir chapitre~3).
+
+\section{Exemples}
+La figure~\ref{fig:exemples} montre trois exemples par classe, après découpage et redimensionnement. On remarque que les images sont de qualité moyenne : elles sont petites au départ, agrandies à \(128\times128\) pixels, et certaines contiennent du bruit (petits points noirs). Cela rend la tâche difficile.
+
+\begin{figure}[H]
+\centering
+\figw{0.5}{exemples.png}
+\caption{Trois exemples par classe (de haut en bas : adulte, enfant, âgé).}
+\label{fig:exemples}
+\end{figure}
+
+%================ 3. PRETRAITEMENT ================
+\chapter{Prétraitement des images}
+
+Le prétraitement prépare les images pour que les modèles puissent les comparer facilement. Voici les étapes, dans l'ordre.
+
+\section{Lecture et découpage des personnes}
+\begin{enumerate}
+  \item L'image est lue avec OpenCV, puis convertie de BGR en \textbf{RGB} (OpenCV lit les couleurs dans un ordre différent de celui de matplotlib).
+  \item Le fichier d'annotations est lu ligne par ligne. Les coordonnées YOLO (entre 0 et 1) sont converties en \textbf{pixels}.
+  \item Chaque personne est \textbf{découpée} dans l'image grâce à sa boîte.
+\end{enumerate}
+
+\section{Filtrage}
+Une boîte trop petite ne contient presque aucune information. On \textbf{ignore} donc les découpages dont la hauteur ou la largeur est inférieure à \textbf{30 pixels} (paramètre \texttt{MIN\_TAILLE}). Les découpages vides sont aussi supprimés.
+
+\section{Redimensionnement}
+Les modèles ont besoin d'entrées de même taille. Tous les crops sont donc redimensionnés en \(\mathbf{128\times128}\) \textbf{pixels}, comme le demande le cahier des charges.
+
+\section{Équilibrage des classes}
+On garde au maximum \textbf{1\,500 personnes par classe} (paramètre \texttt{MAX\_PAR\_CLASSE}). Ainsi, aucune classe n'est avantagée, et l'accuracy reste facile à interpréter.
+
+\section{Normalisation}
+La normalisation est faite à \textbf{deux niveaux} :
+\begin{itemize}
+  \item \textbf{Sur les pixels} : chaque valeur est divisée par 255. Elle passe ainsi de l'intervalle \([0,255]\) à \([0,1]\).
+  \item \textbf{Sur les caractéristiques} : on utilise \texttt{StandardScaler}, qui centre chaque caractéristique (moyenne 0) et la réduit (écart-type 1). C'est surtout utile pour le KNN, qui est sensible aux échelles.
+\end{itemize}
+
+\section{Séparation Apprentissage / Validation / Test}
+Le dataset est séparé en trois parties, avec \texttt{train\_test\_split} et l'option \texttt{stratify} (qui garde la même proportion de chaque classe dans chaque partie) :
+
+\begin{table}[H]
+\centering
+\begin{tabular}{lrrl}
+\toprule
+\textbf{Jeu} & \textbf{Proportion} & \textbf{Images} & \textbf{Rôle}\\
+\midrule
+Apprentissage (train) & 70 \% & 3\,150 & entraîner les modèles\\
+Validation & 15 \% & 675 & choisir les hyperparamètres\\
+Test & 15 \% & 675 & évaluation finale\\
+\bottomrule
+\end{tabular}
+\caption{Séparation stratifiée des données (soit 1\,050 / 225 / 225 images par classe pour l'apprentissage, la validation et le test).}
+\end{table}
+
+\paragraph{Éviter la fuite de données.} Le \texttt{StandardScaler} apprend ses moyennes et ses écarts-types \textbf{uniquement sur le jeu d'apprentissage}. Il est ensuite appliqué tel quel à la validation et au test. Le jeu de test sert \textbf{une seule fois}, à la fin.
+
+\paragraph{Reproductibilité.} Une graine aléatoire fixe (\texttt{SEED = 42}) est utilisée partout (\texttt{random}, \texttt{numpy}, séparation des données, arbre de décision). En relançant le notebook, on retrouve donc les mêmes résultats.
+
+%================ 4. FEATURES ================
+\chapter{Extraction des caractéristiques}
+
+Un modèle classique ne «~voit~» pas l'image comme nous : il lui faut une liste de nombres. On construit ici, pour chaque image, un vecteur de \textbf{1\,812 nombres} en assemblant deux types de caractéristiques.
+
+\section{HOG : la forme et les contours}
+\textbf{HOG} (\emph{Histogram of Oriented Gradients}) décrit la forme des objets. Le principe, en termes simples :
+\begin{enumerate}
+  \item l'image est d'abord convertie en niveaux de gris ;
+  \item elle est découpée en petites cellules de \(16\times16\) pixels ;
+  \item dans chaque cellule, on regarde dans quelles directions les contours sont orientés (9 directions possibles) ;
+  \item les cellules sont regroupées par blocs de \(2\times2\) et normalisées, pour limiter l'effet de la lumière.
+\end{enumerate}
+Avec une image de \(128\times128\), on obtient \(8\times8\) cellules, donc \(7\times7\) blocs. Chaque bloc contient 4 cellules de 9 valeurs :
+\[
+7\times7\times4\times9 = 1\,764 \text{ valeurs HOG.}
+\]
+HOG est utile ici car la silhouette change avec l'âge : un enfant est plus petit et ses proportions sont différentes de celles d'un adulte.
+
+\section{Histogrammes de couleurs}
+Pour chacun des trois canaux (rouge, vert, bleu), on compte combien de pixels tombent dans chacune de 16 plages d'intensité. Chaque histogramme est ensuite normalisé (la somme vaut 1) :
+\[
+3 \text{ canaux} \times 16 \text{ plages} = 48 \text{ valeurs de couleur.}
+\]
+Cette partie décrit les couleurs dominantes (vêtements, cheveux, peau, fond).
+
+\section{Vecteur final}
+\begin{table}[H]
+\centering
+\begin{tabular}{lr}
+\toprule
+\textbf{Type de caractéristiques} & \textbf{Nombre de valeurs}\\
+\midrule
+HOG (forme) & 1\,764\\
+Histogrammes de couleurs (R, V, B) & 48\\
+\midrule
+\textbf{Total par image} & \textbf{1\,812}\\
+\bottomrule
+\end{tabular}
+\caption{Composition du vecteur de caractéristiques.}
+\end{table}
+La matrice finale des caractéristiques \(X\) a donc la forme \((4\,500,\ 1\,812)\) : une ligne par image, une colonne par caractéristique.
+
+%================ 5. MODELES ================
+\chapter{Les modèles de classification}
+
+Trois modèles classiques sont comparés. Pour chacun, on choisit les hyperparamètres en comparant l'\textbf{accuracy sur le jeu de validation} (la part d'images bien classées). Le modèle est ensuite entraîné sur le jeu d'apprentissage.
+
+\section{K-Nearest Neighbors (KNN)}
+\textbf{Idée} : pour classer une nouvelle image, on cherche les \(k\) images d'apprentissage les plus proches (au sens d'une distance), et on prend la classe la plus fréquente parmi elles. Il n'y a pas vraiment d'apprentissage : le modèle mémorise les données.
+
+\textbf{Hyperparamètres testés} :
+\begin{itemize}
+  \item \(k \in \{1, 3, 5, 7, 9, 11, 15\}\) ;
+  \item la distance : \texttt{euclidean} (distance «~à vol d'oiseau~») ou \texttt{manhattan} (somme des différences absolues).
+\end{itemize}
+
+\section{Arbre de décision}
+\textbf{Idée} : le modèle pose une suite de questions simples sur les caractéristiques (par exemple : «~telle valeur est-elle supérieure à tel seuil ?~») pour arriver à une décision. Un arbre trop profond apprend les données par c\oe ur (surapprentissage) ; un arbre trop court est trop simple.
+
+\textbf{Hyperparamètres testés} :
+\begin{itemize}
+  \item profondeur maximale \(\in \{3, 5, 7, 10, 15, 20\}\) ;
+  \item critère d'impureté : \texttt{gini} ou \texttt{entropy} (deux manières de mesurer si un groupe d'images est «~mélangé~»).
+\end{itemize}
+
+\section{Naive Bayes (GaussianNB)}
+\textbf{Idée} : le modèle utilise la règle de Bayes. Pour chaque classe, il estime la distribution de chaque caractéristique, puis calcule la probabilité de chaque classe. Il est dit «~naïf~» car il suppose que les caractéristiques sont indépendantes entre elles.
+
+On choisit \texttt{GaussianNB} car nos caractéristiques sont des nombres réels (HOG et histogrammes normalisés), et non des comptages entiers (qui conviendraient à \texttt{MultinomialNB}).
+
+\textbf{Hyperparamètre testé} : \texttt{var\_smoothing} \(\in \{10^{-9}, 10^{-7}, 10^{-5}, 10^{-3}, 10^{-1}\}\) (un petit lissage pour éviter les variances nulles).
+
+%================ CODE COMMENTE ================
+\chapter{Code commenté}
+
+Ce chapitre présente les parties principales du code, avec une explication simple après chaque bloc. Les commentaires (lignes qui commencent par \texttt{\#}) sont ceux du code réel. Le code \textbf{complet}, cellule par cellule, est donné dans l'annexe~A. Certains blocs sont raccourcis (tracé des courbes) : cela est signalé par un commentaire dans le code.
+
+\section{Paramètres globaux et reproductibilité}
+Toutes les constantes importantes sont regroupées au même endroit. Il suffit de les modifier pour refaire une expérience.
+\begin{lstlisting}
+# ------------------------------------------------------------------
+# Paramètres globaux (reproductibilité et prétraitement)
+# ------------------------------------------------------------------
+SEED = 42                    # Graine aléatoire pour la reproductibilité
+IMG_SIZE = 128               # Taille (largeur = hauteur) des images redimensionnées
+MAX_PAR_CLASSE = 1500        # Nombre maximum d'images conservées par classe (équilibrage)
+MIN_TAILLE = 30              # Taille minimale (en pixels) d'une personne extraite
+
+# Proportion de validation dans le split final (Train 70 % / Val 15 % / Test 15 %)
+# On utilise test_size=0.30 puis on coupe le reste en deux -> 0.15 / 0.15
+VALID_SIZE = 0.15            # Part réservée à la validation (15 % au total)
+
+# Paramètres d'extraction de caractéristiques
+HOG_ORIENTATIONS = 9         # Nombre d'orientations pour le descripteur HOG
+HISTOGRAM_BINS = 16          # Nombre de bins par canal de couleur
+
+# ------------------------------------------------------------------
+# Initialisation de la reproductibilité
+# ------------------------------------------------------------------
+random.seed(SEED)
+np.random.seed(SEED)
+
+# Dossier de sortie pour les figures
+os.makedirs("figures", exist_ok=True)
+
+print(f"SEED = {SEED}")
+print(f"IMG_SIZE = {IMG_SIZE}")
+print(f"MAX_PAR_CLASSE = {MAX_PAR_CLASSE}")
+print(f"MIN_TAILLE = {MIN_TAILLE}")
+print(f"HOG_ORIENTATIONS = {HOG_ORIENTATIONS}")
+print(f"HISTOGRAM_BINS = {HISTOGRAM_BINS}")
+\end{lstlisting}
+
+\paragraph{Explication.} \texttt{SEED = 42} fixe le hasard : on retrouve les mêmes résultats à chaque exécution. \texttt{IMG\_SIZE}, \texttt{MAX\_PAR\_CLASSE} et \texttt{MIN\_TAILLE} règlent le prétraitement. \texttt{HOG\_ORIENTATIONS} et \texttt{HISTOGRAM\_BINS} règlent les caractéristiques.
+
+\section{Prétraitement : découpage des personnes}
+\begin{lstlisting}
+# On conserve les trois dossiers séparés de Roboflow :
+# train = entraînement, valid = validation, test = évaluation finale.
+# Cela évite de mélanger au hasard les images provenant des différents dossiers.
+
+chemins = []
+split_origine = []
+
+for split in ["train", "valid", "test"]:
+    fichiers_split = glob.glob(os.path.join(DATASET_DIR, split, "images", "*"))
+    chemins.extend(fichiers_split)
+    split_origine.extend([split] * len(fichiers_split))
+
+print("Nombre d'images trouvées :", len(chemins))
+
+# Préparer les images découpées et leurs étiquettes
+images = []
+labels = []
+splits_crops = []
+compteur = {}
+
+for chemin_img, split in zip(chemins, split_origine):
+
+    # Trouver le fichier d'annotations YOLO correspondant à l'image
+    dossier_split = os.path.dirname(os.path.dirname(chemin_img))
+    nom_fichier = os.path.splitext(os.path.basename(chemin_img))[0]
+    chemin_label = os.path.join(dossier_split, "labels", nom_fichier + ".txt")
+
+    if not os.path.exists(chemin_label):
+        continue
+
+    # Lire l'image
+    img = cv2.imread(chemin_img)
+    if img is None:
+        continue
+
+    img = cv2.cvtColor(img, cv2.COLOR_BGR2RGB)
+    hauteur, largeur = img.shape[:2]
+
+    # Lire les annotations : chaque ligne décrit une personne
+    with open(chemin_label, encoding="utf-8") as f:
+        lignes = f.readlines()
+
+    for ligne in lignes:
+        parties = ligne.split()
+        if len(parties) < 5:
+            continue
+
+        classe = int(parties[0])
+
+        # Vérifier que le numéro de classe existe dans data.yaml
+        if classe not in ID_VERS_NOM:
+            continue
+
+        # Limiter le nombre de personnes par classe
+        if compteur.get(classe, 0) >= MAX_PAR_CLASSE:
+            continue
+
+        # Convertir les coordonnées YOLO (entre 0 et 1) en pixels
+        centre_x, centre_y, largeur_box, hauteur_box = map(float, parties[1:5])
+
+        x1 = max(0, int((centre_x - largeur_box / 2) * largeur))
+        x2 = min(largeur, int((centre_x + largeur_box / 2) * largeur))
+        y1 = max(0, int((centre_y - hauteur_box / 2) * hauteur))
+        y2 = min(hauteur, int((centre_y + hauteur_box / 2) * hauteur))
+
+        # Découper la personne dans l'image
+        personne = img[y1:y2, x1:x2]
+
+        # Ignorer les découpages trop petits
+        if personne.size == 0:
+            continue
+        if personne.shape[0] < MIN_TAILLE or personne.shape[1] < MIN_TAILLE:
+            continue
+
+        # Toutes les images doivent avoir la même taille
+        personne = cv2.resize(personne, (IMG_SIZE, IMG_SIZE))
+
+        images.append(personne)
+        labels.append(classe)
+        splits_crops.append(split)
+        compteur[classe] = compteur.get(classe, 0) + 1
+
+images = np.array(images)
+y = np.array(labels)
+splits_crops = np.array(splits_crops)
+
+print("Images découpées :", images.shape)
+print("Répartition des classes :", {
+    ID_VERS_NOM[int(classe)]: int(nombre)
+    for classe, nombre in zip(*np.unique(y, return_counts=True))
+})
+print("Répartition par dossier :", dict(zip(*np.unique(splits_crops, return_counts=True))))
+\end{lstlisting}
+
+\paragraph{Explication.} Pour chaque image, le programme lit son fichier d'annotations YOLO. Pour chaque ligne (une personne), il convertit les coordonnées relatives en pixels, découpe la personne, ignore les découpages trop petits, puis redimensionne en \(128\times128\). Le compteur \texttt{compteur} arrête la collecte à 1\,500 personnes par classe.
+
+\section{Extraction des caractéristiques}
+\begin{lstlisting}
+def extraire_features(image):
+    """
+    Extrait un vecteur de caractéristiques à partir d'une image RGB.
+
+    - Normalisation [0, 1]
+    - HOG (formes / contours)
+    - Histogrammes de couleurs (R, G, B)
+    """
+    # 1) Normalisation
+    image = image.astype("float32") / 255.0
+
+    # 2) HOG sur l'image en niveaux de gris
+    gris = cv2.cvtColor(image, cv2.COLOR_RGB2GRAY)
+    f_hog = hog(
+        gris,
+        orientations=HOG_ORIENTATIONS,
+        pixels_per_cell=(16, 16),
+        cells_per_block=(2, 2),
+    )
+
+    # 3) Histogramme de couleurs (un par canal)
+    f_couleur = []
+    for canal in range(3):
+        hist, _ = np.histogram(image[:, :, canal], bins=HISTOGRAM_BINS, range=(0, 1))
+        hist = hist / (hist.sum() + 1e-8)   # Normalisation (évite division par zéro)
+        f_couleur.extend(hist)
+
+    # 4) Concaténation
+    return np.concatenate([f_hog, f_couleur])
+
+
+# Application à toutes les images
+X = np.array([extraire_features(img) for img in images])
+print("Matrice des caractéristiques X :", X.shape)
+print("(nombre d'échantillons × dimension des features)")
+\end{lstlisting}
+
+\paragraph{Explication.} La fonction suit quatre étapes : (1) normaliser les pixels entre 0 et 1, (2) calculer le HOG sur l'image en gris, (3) calculer un histogramme normalisé par canal de couleur, (4) mettre tout bout à bout. Le résultat est un vecteur de 1\,812 valeurs, calculé de la même façon pour toutes les images.
+
+\section{Séparation des données et normalisation}
+\begin{lstlisting}
+# Au lieu de dépendre du dossier d'origine (qui est vide pour valid/test à cause du plafond MAX_PAR_CLASSE),
+# on effectue une séparation Train (70 %) / Validation (15 %) / Test (15 %) robuste avec train_test_split.
+
+# 1. Séparer d'abord le Train (70 %) du reste (30 % pour Val + Test)
+X_train, X_temp, y_train, y_temp = train_test_split(
+    X, y,
+    test_size=0.30,
+    random_state=SEED,
+    stratify=y
+)
+
+# 2. Séparer équitablement le reste en Validation (15 % total) et Test (15 % total)
+X_val, X_test, y_val, y_test = train_test_split(
+    X_temp, y_temp,
+    test_size=0.50,
+    random_state=SEED,
+    stratify=y_temp
+)
+
+print("Train      :", len(X_train), "images")
+print("Validation :", len(X_val), "images")
+print("Test       :", len(X_test), "images")
+
+# Vérifier que les trois parties contiennent des données
+if len(X_train) == 0 or len(X_val) == 0 or len(X_test) == 0:
+    raise ValueError("Un des dossiers train, valid ou test est vide. Vérifiez le dataset Roboflow.")
+
+# Normaliser les caractéristiques.
+# Le scaler apprend uniquement à partir des données d'entraînement.
+scaler = StandardScaler()
+X_train = scaler.fit_transform(X_train)
+X_val = scaler.transform(X_val)
+X_test = scaler.transform(X_test)
+
+print("Normalisation terminée.")
+\end{lstlisting}
+
+\paragraph{Explication.} Le premier \texttt{train\_test\_split} met 70 \% des images de côté pour l'apprentissage. Le deuxième coupe le reste en deux parts égales (validation et test, 15 \% chacune). \texttt{stratify} garde les proportions de classes. Le \texttt{StandardScaler} est ajusté (\texttt{fit\_transform}) sur le train seulement, puis appliqué (\texttt{transform}) à la validation et au test.
+
+\section{Entraînement et validation des trois modèles}
+
+\subsection{KNN}
+\begin{lstlisting}
+resultats_knn = []
+
+for k in [1, 3, 5, 7, 9, 11, 15]:
+    for distance in ["euclidean", "manhattan"]:
+        modele = KNeighborsClassifier(n_neighbors=k, metric=distance)
+        modele.fit(X_train, y_train)
+        acc = accuracy_score(y_val, modele.predict(X_val))
+        resultats_knn.append({"k": k, "distance": distance, "accuracy_val": acc})
+
+df_knn = pd.DataFrame(resultats_knn)
+print("Résultats de la validation KNN :")
+print(df_knn.round(3).to_string(index=False))
+
+# (le tracé de la courbe de validation est donné dans l'annexe A)
+
+# ---- Meilleurs hyperparamètres ----
+meilleur_knn = df_knn.sort_values("accuracy_val", ascending=False).iloc[0]
+print(f"\nMeilleur choix -> k = {int(meilleur_knn['k'])} | distance = {meilleur_knn['distance']}")
+
+knn = KNeighborsClassifier(
+    n_neighbors=int(meilleur_knn["k"]),
+    metric=meilleur_knn["distance"],
+)
+knn.fit(X_train, y_train)
+print("Modèle KNN final entraîné.")
+\end{lstlisting}
+
+\paragraph{Explication.} Deux boucles testent toutes les combinaisons de \(k\) et de distance. Pour chacune, le modèle est entraîné sur le train, puis noté sur la validation. La meilleure combinaison est choisie, et le modèle final est entraîné avec elle.
+
+\subsection{Arbre de décision}
+\begin{lstlisting}
+resultats_arbre = []
+
+for profondeur in [3, 5, 7, 10, 15, 20]:
+    for critere in ["gini", "entropy"]:
+        modele = DecisionTreeClassifier(
+            max_depth=profondeur,
+            criterion=critere,
+            random_state=SEED,
+        )
+        modele.fit(X_train, y_train)
+        acc = accuracy_score(y_val, modele.predict(X_val))
+        resultats_arbre.append({
+            "profondeur": profondeur,
+            "critere": critere,
+            "accuracy_val": acc,
+        })
+
+df_arbre = pd.DataFrame(resultats_arbre)
+print("Résultats de la validation Arbre de décision :")
+print(df_arbre.round(3).to_string(index=False))
+
+# (le tracé de la courbe de validation est donné dans l'annexe A)
+
+# ---- Meilleurs hyperparamètres ----
+meilleur_arbre = df_arbre.sort_values("accuracy_val", ascending=False).iloc[0]
+print(f"\nMeilleur choix -> profondeur = {int(meilleur_arbre['profondeur'])} | critère = {meilleur_arbre['critere']}")
+
+arbre = DecisionTreeClassifier(
+    max_depth=int(meilleur_arbre["profondeur"]),
+    criterion=meilleur_arbre["critere"],
+    random_state=SEED,
+)
+arbre.fit(X_train, y_train)
+print("Modèle Arbre de décision final entraîné.")
+\end{lstlisting}
+
+\paragraph{Explication.} Même principe, avec la profondeur maximale et le critère d'impureté. \texttt{random\_state=SEED} rend l'arbre reproductible.
+
+\subsection{Naive Bayes}
+\begin{lstlisting}
+resultats_nb = []
+
+for lissage in [1e-9, 1e-7, 1e-5, 1e-3, 1e-1]:
+    modele = GaussianNB(var_smoothing=lissage)
+    modele.fit(X_train, y_train)
+    acc = accuracy_score(y_val, modele.predict(X_val))
+    resultats_nb.append({"var_smoothing": lissage, "accuracy_val": acc})
+
+df_nb = pd.DataFrame(resultats_nb)
+print("Résultats de la validation Naive Bayes :")
+print(df_nb.to_string(index=False))
+
+# ---- Meilleur hyperparamètre ----
+meilleur_nb = df_nb.sort_values("accuracy_val", ascending=False).iloc[0]
+print(f"\nMeilleur choix -> var_smoothing = {meilleur_nb['var_smoothing']}")
+
+nb = GaussianNB(var_smoothing=meilleur_nb["var_smoothing"])
+nb.fit(X_train, y_train)
+print("Modèle Naive Bayes final entraîné.")
+\end{lstlisting}
+
+\paragraph{Explication.} Même principe, avec le paramètre de lissage \texttt{var\_smoothing}. Ici, tous les essais donnent la même accuracy de validation.
+
+\section{Évaluation sur le jeu de test}
+\begin{lstlisting}
+def evaluer(nom, modele):
+    """
+    Évalue un modèle sur le jeu de test et affiche / sauvegarde :
+    - classification_report
+    - matrice de confusion
+    - dictionnaire de métriques globales
+    """
+    y_pred = modele.predict(X_test)
+
+    print("=" * 55)
+    print(nom)
+    print(classification_report(
+        y_test, y_pred,
+        labels=classes_presentes,
+        target_names=noms_presents,
+        zero_division=0,
+    ))
+
+    # Matrice de confusion
+    cm = confusion_matrix(y_test, y_pred, labels=classes_presentes)
+    plt.figure(figsize=(4.5, 3.8))
+    sns.heatmap(
+        cm, annot=True, fmt="d", cmap="Blues",
+        xticklabels=noms_presents,
+        yticklabels=noms_presents,
+    )
+    plt.xlabel("Classe prédite")
+    plt.ylabel("Vraie classe")
+    plt.title("Matrice de confusion : " + nom)
+    plt.tight_layout()
+    nom_fichier = "figures/matrice_" + nom.replace(" ", "_") + ".png"
+    plt.savefig(nom_fichier, dpi=150)
+    plt.show()
+
+    return {
+        "Modèle": nom,
+        "Accuracy": accuracy_score(y_test, y_pred),
+        "Précision": precision_score(y_test, y_pred, average="macro", zero_division=0),
+        "Rappel": recall_score(y_test, y_pred, average="macro", zero_division=0),
+        "F1-score": f1_score(y_test, y_pred, average="macro", zero_division=0),
+    }
+
+
+# Évaluation des trois modèles
+res_knn   = evaluer("KNN", knn)
+res_arbre = evaluer("Arbre", arbre)
+res_nb    = evaluer("Naive Bayes", nb)
+\end{lstlisting}
+
+\paragraph{Explication.} La fonction \texttt{evaluer} prédit les classes du jeu de test, affiche le rapport de classification (précision, rappel, F1 par classe), dessine et enregistre la matrice de confusion, et renvoie les métriques globales (moyennes macro). Elle est appelée une fois par modèle.
+
+\section{Test d'une nouvelle image}
+\begin{lstlisting}
+def tester_une_image(chemin_image, modele, scaler):
+    """
+    Teste une photo et affiche la catégorie estimée.
+
+    IMPORTANT :
+    Pendant l'entraînement, le programme utilise des personnes découpées
+    à partir des annotations YOLO. Pour un test cohérent, choisissez une photo
+    où la personne est cadrée de façon similaire (personne bien visible,
+    sans plusieurs personnes et avec peu d'arrière-plan).
+    """
+
+    # 1. Lire la photo
+    image = cv2.imread(chemin_image)
+
+    if image is None:
+        print("Erreur : impossible de lire cette image. Vérifiez son chemin.")
+        return
+
+    # 2. Convertir BGR en RGB
+    image_rgb = cv2.cvtColor(image, cv2.COLOR_BGR2RGB)
+
+    # 3. Redimensionner comme les images d'entraînement
+    image_redim = cv2.resize(image_rgb, (IMG_SIZE, IMG_SIZE))
+
+    # 4. Extraire les mêmes caractéristiques que pendant l'entraînement
+    caracteristiques = extraire_features(image_redim)
+    caracteristiques = caracteristiques.reshape(1, -1)
+
+    # 5. Appliquer le scaler déjà entraîné
+    caracteristiques = scaler.transform(caracteristiques)
+
+    # 6. Prédire le numéro de classe
+    classe_predite = int(modele.predict(caracteristiques)[0])
+
+    # Utiliser la correspondance du fichier data.yaml
+    nom_classe = ID_VERS_NOM.get(classe_predite, "Classe inconnue")
+
+    # 7. Afficher la photo et la prédiction
+    plt.figure(figsize=(5, 5))
+    plt.imshow(image_rgb)
+    plt.title("Catégorie estimée : " + nom_classe)
+    plt.axis("off")
+    plt.show()
+
+    print("Catégorie estimée :", nom_classe)
+
+    # 8. Afficher les probabilités si le modèle les fournit
+    if hasattr(modele, "predict_proba"):
+        probabilites = modele.predict_proba(caracteristiques)[0]
+
+        print("\nProbabilités estimées :")
+        for classe, probabilite in zip(modele.classes_, probabilites):
+            nom = ID_VERS_NOM.get(int(classe), str(classe))
+            print(f"{nom} : {probabilite * 100:.2f} %")
+
+    print("\nAttention : une prédiction est une estimation. Elle peut être incorrecte,")
+    print("notamment si la photo est cadrée différemment des images d'entraînement.")
+
+
+# Exemple : tester une image déjà présente dans le dataset
+exemple_img = chemins[0]
+tester_une_image(exemple_img, meilleur_modele, scaler)
+\end{lstlisting}
+
+\paragraph{Explication.} La fonction applique à une nouvelle photo exactement les mêmes étapes que pendant l'entraînement : lecture, conversion en RGB, redimensionnement, extraction des caractéristiques, normalisation avec le \emph{même} \texttt{scaler}. Elle affiche ensuite la classe estimée.
+
+%================ 6. RESULTATS ================
+\chapter{Résultats}
+
+\section{Choix des hyperparamètres (jeu de validation)}
+
+\subsection{KNN}
+\begin{table}[H]
+\centering
+\begin{tabular}{rcc}
+\toprule
+\(k\) & \textbf{Euclidean} & \textbf{Manhattan}\\
+\midrule
+1  & 0,787 & \textbf{0,790}\\
+3  & 0,733 & 0,738\\
+5  & 0,729 & 0,720\\
+7  & 0,708 & 0,719\\
+9  & 0,686 & 0,704\\
+11 & 0,673 & 0,707\\
+15 & 0,674 & 0,708\\
+\bottomrule
+\end{tabular}
+\caption{KNN : accuracy sur la validation.}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\figw{0.7}{validation_knn.png}
+\caption{KNN : l'accuracy diminue quand \(k\) augmente.}
+\end{figure}
+
+Le meilleur choix est \(\mathbf{k=1}\) avec la distance \textbf{manhattan} (accuracy de validation : 0,790). Plus \(k\) augmente, plus le résultat baisse. Cela veut dire que les images \emph{les plus proches} sont très informatives, et que les moyennes sur plusieurs voisins mélangent des classes différentes. La distance manhattan est un peu meilleure que l'euclidienne dans presque tous les cas.
+
+\subsection{Arbre de décision}
+\begin{table}[H]
+\centering
+\begin{tabular}{rcc}
+\toprule
+\textbf{Profondeur} & \textbf{Gini} & \textbf{Entropy}\\
+\midrule
+3  & 0,639 & 0,631\\
+5  & 0,652 & 0,641\\
+7  & \textbf{0,655} & 0,593\\
+10 & 0,628 & 0,607\\
+15 & 0,609 & 0,585\\
+20 & 0,613 & 0,585\\
+\bottomrule
+\end{tabular}
+\caption{Arbre de décision : accuracy sur la validation.}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\figw{0.7}{validation_arbre.png}
+\caption{Arbre de décision : effet de la profondeur maximale.}
+\end{figure}
+
+Le meilleur choix est une \textbf{profondeur de 7} avec le critère \textbf{gini} (0,655). Au-delà, l'accuracy baisse globalement : l'arbre devient trop précis sur les données d'apprentissage et généralise moins bien (surapprentissage). Le critère \texttt{gini} est meilleur qu'\texttt{entropy} pour toutes les profondeurs testées.
+
+\subsection{Naive Bayes}
+\begin{table}[H]
+\centering
+\begin{tabular}{cc}
+\toprule
+\textbf{var\_smoothing} & \textbf{Accuracy (validation)}\\
+\midrule
+\(10^{-9}\) & 0,658\\
+\(10^{-7}\) & 0,658\\
+\(10^{-5}\) & 0,658\\
+\(10^{-3}\) & 0,658\\
+\(10^{-1}\) & 0,658\\
+\bottomrule
+\end{tabular}
+\caption{Naive Bayes : accuracy sur la validation.}
+\end{table}
+Ici, \texttt{var\_smoothing} n'a pas d'effet visible : l'accuracy est la même pour toutes les valeurs testées. Cela s'explique probablement par le fait que les caractéristiques sont déjà standardisées (variance proche de 1), donc ce petit lissage change très peu les calculs. On garde la première valeur, \(10^{-9}\).
+
+\subsection{Résumé des choix}
+\begin{table}[H]
+\centering
+\begin{tabular}{lll}
+\toprule
+\textbf{Modèle} & \textbf{Hyperparamètres retenus} & \textbf{Accuracy validation}\\
+\midrule
+KNN & \(k=1\), distance manhattan & 0,790 (78,96 \%)\\
+Arbre de décision & profondeur 7, critère gini & 0,655 (65,48 \%)\\
+Naive Bayes & \texttt{var\_smoothing} \(=10^{-9}\) & 0,658 (65,78 \%)\\
+\bottomrule
+\end{tabular}
+\caption{Hyperparamètres retenus pour chaque modèle.}
+\end{table}
+
+\section{Évaluation finale (jeu de test)}
+Le jeu de test contient 675 images (225 par classe). On utilise trois métriques :
+\begin{itemize}
+  \item la \textbf{précision} : quand le modèle dit «~enfant~», a-t-il raison ? ;
+  \item le \textbf{rappel} : parmi tous les vrais enfants, combien le modèle en retrouve-t-il ? ;
+  \item le \textbf{F1-score} : un compromis entre précision et rappel.
+\end{itemize}
+Pour les résultats globaux, on utilise la moyenne \emph{macro} (moyenne simple des trois classes).
+
+\subsection{Résultats par classe}
+\begin{table}[H]
+\centering
+\begin{tabular}{llccc}
+\toprule
+\textbf{Modèle} & \textbf{Classe} & \textbf{Précision} & \textbf{Rappel} & \textbf{F1-score}\\
+\midrule
+\multirow{3}{*}{KNN}
+ & Adulte & 0,75 & 0,74 & 0,74\\
+ & Enfant & 0,88 & 0,76 & 0,82\\
+ & Âgé    & 0,77 & 0,88 & 0,82\\
+\midrule
+\multirow{3}{*}{Arbre de décision}
+ & Adulte & 0,54 & 0,63 & 0,58\\
+ & Enfant & 0,72 & 0,71 & 0,72\\
+ & Âgé    & 0,65 & 0,55 & 0,59\\
+\midrule
+\multirow{3}{*}{Naive Bayes}
+ & Adulte & 0,62 & 0,49 & 0,55\\
+ & Enfant & 0,69 & 0,85 & 0,76\\
+ & Âgé    & 0,63 & 0,61 & 0,62\\
+\bottomrule
+\end{tabular}
+\caption{Précision, rappel et F1-score par classe sur le jeu de test (225 images par classe).}
+\end{table}
+
+\subsection{Matrices de confusion}
+Une matrice de confusion montre, pour chaque vraie classe (lignes), combien d'images ont été prédites dans chaque classe (colonnes). La diagonale correspond aux bonnes réponses.
+
+\begin{figure}[H]
+\centering
+\figw{0.5}{matrice_KNN.png}
+\caption{Matrice de confusion du KNN (jeu de test).}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\figw{0.5}{matrice_Arbre.png}
+\caption{Matrice de confusion de l'arbre de décision (jeu de test).}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\figw{0.5}{matrice_Naive_Bayes.png}
+\caption{Matrice de confusion de Naive Bayes (jeu de test).}
+\end{figure}
+
+\subsection{Ce que montrent les matrices}
+\begin{itemize}
+  \item \textbf{KNN} : 537 bonnes réponses sur 675. Le point le plus remarquable est qu'un seul âgé sur 225 est prédit «~enfant~». Sur les 138 erreurs, 115 concernent la classe «~adulte~».
+  \item \textbf{Arbre de décision} : 425 bonnes réponses sur 675. L'erreur la plus fréquente est «~âgé~» prédit «~adulte~» (79 cas).
+  \item \textbf{Naive Bayes} : 440 bonnes réponses sur 675. Il reconnaît bien les enfants (192 sur 225), mais il se trompe beaucoup sur les adultes : seulement 111 sur 225 sont retrouvés.
+\end{itemize}
+Dans les trois modèles, la classe \textbf{adulte} est la plus difficile. C'est logique : c'est la classe «~du milieu~», qui ressemble à la fois aux enfants (jeunes adultes) et aux âgés.
+
+%================ 7. COMPARAISON ================
+\chapter{Comparaison des modèles}
+
+\begin{table}[H]
+\centering
+\begin{tabular}{lcccc}
+\toprule
+\textbf{Modèle} & \textbf{Accuracy} & \textbf{Précision} & \textbf{Rappel} & \textbf{F1-score}\\
+\midrule
+KNN & \textbf{0,796} & \textbf{0,800} & \textbf{0,796} & \textbf{0,795}\\
+Arbre de décision & 0,630 & 0,637 & 0,630 & 0,630\\
+Naive Bayes & 0,652 & 0,646 & 0,652 & 0,644\\
+\bottomrule
+\end{tabular}
+\caption{Comparaison finale sur le jeu de test (précision, rappel et F1 : moyennes macro).}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\figw{0.8}{comparaison_modeles.png}
+\caption{Comparaison des trois modèles sur le jeu de test.}
+\end{figure}
+
+\section{Analyse}
+\begin{itemize}
+  \item Le \textbf{KNN} est nettement le meilleur : environ 80 \% d'accuracy, soit 14 à 17 points de plus que les deux autres modèles. Son résultat de validation (78,96 \%) est proche de son résultat de test (79,6 \%), ce qui montre que la sélection des hyperparamètres est cohérente.
+  \item \textbf{Naive Bayes} (65,2 \%) et l'\textbf{arbre de décision} (63,0 \%) ont des performances proches. Naive Bayes est un peu meilleur, mais la différence est faible (environ 2 points, soit 15 images sur 675).
+  \item \textbf{Pourquoi le KNN gagne-t-il ?} Avec 1\,812 caractéristiques corrélées entre elles, il est difficile pour un arbre de trouver quelques règles simples, et Naive Bayes suppose à tort que les caractéristiques sont indépendantes. Le KNN, lui, compare directement des images entières, sans hypothèse sur la forme des données.
+  \item Le choix du meilleur modèle a été fait sur la \textbf{validation} (KNN : 78,96 \%, Arbre : 65,48 \%, Naive Bayes : 65,78 \%). Le jeu de test n'a pas servi à choisir, seulement à mesurer.
+\end{itemize}
+
+%================ 8. TEST NOUVELLE IMAGE ================
+\chapter{Test sur une nouvelle image et limites}
+
+\section{Prédiction sur une photo personnelle}
+Le notebook contient une fonction \texttt{tester\_une\_image} qui applique à une nouvelle photo les mêmes étapes que pendant l'entraînement (lecture, RGB, redimensionnement, caractéristiques, normalisation) puis donne la classe prédite. La figure~\ref{fig:photo} montre un exemple : la photo d'un homme barbu, prédite \textbf{adulte} par le KNN.
+
+\begin{figure}[H]
+\centering
+\figw{0.3}{test_photo_personnelle.png}
+\caption{Exemple de prédiction sur une photo personnelle (classe estimée : adulte).}
+\label{fig:photo}
+\end{figure}
+
+Deux remarques pour bien interpréter ce résultat :
+\begin{itemize}
+  \item Avec \(k=1\), le KNN donne toujours des probabilités de 0 \% ou de 100 \%. Le «~100 \%~» affiché ne veut donc \textbf{pas} dire que le modèle est sûr de lui.
+  \item Les modèles ont appris sur des personnes découpées dans des photos. Pour une photo individuelle, la fonction suppose que la personne occupe toute l'image. Une photo de groupe ou une scène entière (comme l'exemple de test pris dans le dataset, prédit «~âgé~» alors qu'il montre plusieurs personnes) peut donner un résultat peu fiable.
+\end{itemize}
+
+\section{Limites du travail}
+\begin{itemize}
+  \item \textbf{Qualité des images.} Les crops sont petits à l'origine, agrandis puis parfois bruités. Les caractéristiques HOG et couleurs en souffrent.
+  \item \textbf{Risque de doublons entre les jeux.} Tous les crops viennent du dossier \texttt{train} de Roboflow, et la séparation en train, validation et test a été faite au hasard après coup. Si ce dossier contient plusieurs versions d'une même photo (par exemple des versions bruitées, ce que suggèrent les points noirs visibles sur les exemples), des images très proches peuvent se retrouver à la fois en apprentissage et en test. Ce serait favorable au KNN avec \(k=1\), qui retrouve l'image la plus proche. C'est une \emph{hypothèse} qu'il faudrait vérifier, mais elle invite à rester prudent sur le score de 79,6 \%.
+  \item \textbf{Étiquettes subjectives.} La frontière entre «~adulte~» et «~âgé~» (ou entre un grand enfant et un jeune adulte) n'est pas nette, même pour un humain.
+  \item \textbf{Caractéristiques simples.} HOG et histogrammes de couleurs ne «~comprennent~» pas le visage. Les couleurs décrivent aussi les vêtements et le fond, qui ne dépendent pas de l'âge.
+  \item \textbf{Une seule séparation.} Les résultats viennent d'un seul découpage des données. Une validation croisée donnerait une estimation plus solide.
+  \item \textbf{Usage responsable.} Estimer l'âge à partir de photos de personnes pose des questions de vie privée et de biais. Ce projet est uniquement éducatif.
+\end{itemize}
+
+%================ 9. CONCLUSION ================
+\chapter{Conclusion et perspectives}
+
+\section{Conclusion}
+Ce projet a permis de réaliser un pipeline complet de data science pour classer des personnes en trois catégories : enfant, adulte et âgé. Les étapes suivantes ont été menées : lecture du dataset Roboflow, découpage des personnes, redimensionnement en \(128\times128\), normalisation, extraction de caractéristiques (HOG et histogrammes de couleurs, soit 1\,812 valeurs), séparation 70/15/15 avec graine fixe, réglage des hyperparamètres sur la validation et évaluation finale sur le test.
+
+Parmi les trois modèles, le \textbf{KNN} obtient le meilleur résultat avec environ \textbf{79,6 \% d'accuracy} (F1-score macro de 0,795), devant Naive Bayes (65,2 \%) et l'arbre de décision (63,0 \%). La classe «~adulte~» est la plus difficile à reconnaître. Ces résultats sont corrects pour des méthodes classiques, mais restent à interpréter avec prudence (voir les limites).
+
+\section{Perspectives}
+\begin{itemize}
+  \item \textbf{Vérifier la séparation des données} : regrouper les images dérivées d'une même photo avant de séparer train, validation et test, pour s'assurer qu'il n'y a pas de fuite.
+  \item \textbf{Validation croisée} pour des résultats plus stables.
+  \item \textbf{Apprentissage profond} : un réseau convolutif (CNN) ou du \emph{transfer learning} (ResNet, MobileNet) apprend lui-même les caractéristiques et donne en général de bien meilleurs résultats sur les images.
+  \item \textbf{Meilleures caractéristiques} : LBP, autres paramètres HOG, réduction de dimension avec PCA.
+  \item \textbf{Autres modèles classiques} : SVM, forêt aléatoire (Random Forest), régression logistique.
+  \item \textbf{Détection de visage} avant la classification, pour se concentrer sur la zone la plus informative.
+  \item \textbf{Application} : une petite interface web où l'on dépose une photo pour obtenir la prédiction.
+\end{itemize}
+
+%================ ANNEXES ================
+\appendix
+\chapter{Code complet}
+Cette annexe contient l'intégralité du code du notebook \texttt{classification\_images.ipynb}, cellule par cellule. La clé API Roboflow personnelle a été remplacée par un texte à compléter : elle ne doit jamais être publiée.
+
+\section*{2. Installation des bibliothèques}
+\begin{lstlisting}
+# Installation de la librairie Roboflow
+!pip install -q roboflow
+\end{lstlisting}
+
+\section*{3. Importation des bibliothèques}
+\begin{lstlisting}
+import os #Gérer les dossiers et les fichiers sur l'ordinateur.
+import glob #Rechercher automatiquement des fichiers selon leur extension
+import random
+
+import numpy as np
+import pandas as pd
+import cv2 #Lire, modifier, redimensionner et traiter les images.
+import yaml #	Lire les fichiers de configuration YAML, notamment les informations du dataset.
+import matplotlib.pyplot as plt
+import seaborn as sns
+
+from skimage.feature import hog #extraire les caractéristiques visuelles des images, notamment les contours et les formes
+from sklearn.model_selection import train_test_split
+from sklearn.preprocessing import StandardScaler
+from sklearn.neighbors import KNeighborsClassifier
+from sklearn.tree import DecisionTreeClassifier
+from sklearn.naive_bayes import GaussianNB
+from sklearn.metrics import (
+    accuracy_score,
+    precision_score,
+    recall_score,
+    f1_score,
+    confusion_matrix,
+    classification_report,
+)
+
+# Affichage des graphiques dans le notebook
+%matplotlib inline
+
+print("Bibliothèques importées avec succès.")
+\end{lstlisting}
+
+\section*{4. Téléchargement du dataset Roboflow}
+\begin{lstlisting}
+from roboflow import Roboflow
+from getpass import getpass
+
+# Se connecter à Roboflow et sélectionner le projet
+rf = Roboflow(api_key="VOTRE_CLE_API")
+projet = rf.workspace("kpz2").project("child-adult-elderly")
+
+# Télécharger la version 2 du dataset au format YOLOv8
+dataset = projet.version(2).download("yolov8")
+
+# Mémoriser le dossier dans lequel les fichiers sont téléchargés
+DATASET_DIR = dataset.location
+print("Dataset téléchargé dans :", DATASET_DIR)
+\end{lstlisting}
+
+\section*{5. Identification des classes}
+\begin{lstlisting}
+# Lire le fichier de configuration du dataset
+with open(os.path.join(DATASET_DIR, "data.yaml"), encoding="utf-8") as f:
+    info = yaml.safe_load(f)
+
+# Récupérer les noms des classes dans l'ordre défini par Roboflow
+noms = info["names"]
+
+# Selon Roboflow, les noms peuvent être une liste ou un dictionnaire
+if isinstance(noms, dict):
+    noms = [noms[i] for i in sorted(noms, key=lambda x: int(x))]
+
+CLASS_NAMES = list(noms)
+
+# Associer chaque numéro de classe à son nom
+ID_VERS_NOM = {i: nom for i, nom in enumerate(CLASS_NAMES)}
+
+print("Correspondance des classes :", ID_VERS_NOM)
+\end{lstlisting}
+
+\section*{6. Choix des variables et paramètres}
+\begin{lstlisting}
+# ------------------------------------------------------------------
+# Paramètres globaux (reproductibilité et prétraitement)
+# ------------------------------------------------------------------
+SEED = 42                    # Graine aléatoire pour la reproductibilité
+IMG_SIZE = 128               # Taille (largeur = hauteur) des images redimensionnées
+MAX_PAR_CLASSE = 1500        # Nombre maximum d'images conservées par classe (équilibrage)
+MIN_TAILLE = 30              # Taille minimale (en pixels) d'une personne extraite
+
+# Proportion de validation dans le split final (Train 70 % / Val 15 % / Test 15 %)
+# On utilise test_size=0.30 puis on coupe le reste en deux -> 0.15 / 0.15
+VALID_SIZE = 0.15            # Part réservée à la validation (15 % au total)
+
+# Paramètres d'extraction de caractéristiques
+HOG_ORIENTATIONS = 9         # Nombre d'orientations pour le descripteur HOG
+HISTOGRAM_BINS = 16          # Nombre de bins par canal de couleur
+
+# ------------------------------------------------------------------
+# Initialisation de la reproductibilité
+# ------------------------------------------------------------------
+random.seed(SEED)
+np.random.seed(SEED)
+
+# Dossier de sortie pour les figures
+os.makedirs("figures", exist_ok=True)
+
+print(f"SEED = {SEED}")
+print(f"IMG_SIZE = {IMG_SIZE}")
+print(f"MAX_PAR_CLASSE = {MAX_PAR_CLASSE}")
+print(f"MIN_TAILLE = {MIN_TAILLE}")
+print(f"HOG_ORIENTATIONS = {HOG_ORIENTATIONS}")
+print(f"HISTOGRAM_BINS = {HISTOGRAM_BINS}")
+\end{lstlisting}
+
+\section*{7. Prétraitement et extraction des personnes}
+\begin{lstlisting}
+# On conserve les trois dossiers séparés de Roboflow :
+# train = entraînement, valid = validation, test = évaluation finale.
+# Cela évite de mélanger au hasard les images provenant des différents dossiers.
+
+chemins = []
+split_origine = []
+
+for split in ["train", "valid", "test"]:
+    fichiers_split = glob.glob(os.path.join(DATASET_DIR, split, "images", "*"))
+    chemins.extend(fichiers_split)
+    split_origine.extend([split] * len(fichiers_split))
+
+print("Nombre d'images trouvées :", len(chemins))
+
+# Préparer les images découpées et leurs étiquettes
+images = []
+labels = []
+splits_crops = []
+compteur = {}
+
+for chemin_img, split in zip(chemins, split_origine):
+
+    # Trouver le fichier d'annotations YOLO correspondant à l'image
+    dossier_split = os.path.dirname(os.path.dirname(chemin_img))
+    nom_fichier = os.path.splitext(os.path.basename(chemin_img))[0]
+    chemin_label = os.path.join(dossier_split, "labels", nom_fichier + ".txt")
+
+    if not os.path.exists(chemin_label):
+        continue
+
+    # Lire l'image
+    img = cv2.imread(chemin_img)
+    if img is None:
+        continue
+
+    img = cv2.cvtColor(img, cv2.COLOR_BGR2RGB)
+    hauteur, largeur = img.shape[:2]
+
+    # Lire les annotations : chaque ligne décrit une personne
+    with open(chemin_label, encoding="utf-8") as f:
+        lignes = f.readlines()
+
+    for ligne in lignes:
+        parties = ligne.split()
+        if len(parties) < 5:
+            continue
+
+        classe = int(parties[0])
+
+        # Vérifier que le numéro de classe existe dans data.yaml
+        if classe not in ID_VERS_NOM:
+            continue
+
+        # Limiter le nombre de personnes par classe
+        if compteur.get(classe, 0) >= MAX_PAR_CLASSE:
+            continue
+
+        # Convertir les coordonnées YOLO (entre 0 et 1) en pixels
+        centre_x, centre_y, largeur_box, hauteur_box = map(float, parties[1:5])
+
+        x1 = max(0, int((centre_x - largeur_box / 2) * largeur))
+        x2 = min(largeur, int((centre_x + largeur_box / 2) * largeur))
+        y1 = max(0, int((centre_y - hauteur_box / 2) * hauteur))
+        y2 = min(hauteur, int((centre_y + hauteur_box / 2) * hauteur))
+
+        # Découper la personne dans l'image
+        personne = img[y1:y2, x1:x2]
+
+        # Ignorer les découpages trop petits
+        if personne.size == 0:
+            continue
+        if personne.shape[0] < MIN_TAILLE or personne.shape[1] < MIN_TAILLE:
+            continue
+
+        # Toutes les images doivent avoir la même taille
+        personne = cv2.resize(personne, (IMG_SIZE, IMG_SIZE))
+
+        images.append(personne)
+        labels.append(classe)
+        splits_crops.append(split)
+        compteur[classe] = compteur.get(classe, 0) + 1
+
+images = np.array(images)
+y = np.array(labels)
+splits_crops = np.array(splits_crops)
+
+print("Images découpées :", images.shape)
+print("Répartition des classes :", {
+    ID_VERS_NOM[int(classe)]: int(nombre)
+    for classe, nombre in zip(*np.unique(y, return_counts=True))
+})
+print("Répartition par dossier :", dict(zip(*np.unique(splits_crops, return_counts=True))))
+\end{lstlisting}
+
+\section*{8. Exploration et visualisation des images}
+\begin{lstlisting}
+classes_presentes = sorted(set(y))
+noms_presents = [CLASS_NAMES[i] for i in classes_presentes]
+
+# ---- Distribution des classes ----
+nb = [int(np.sum(y == c)) for c in classes_presentes]
+
+plt.figure(figsize=(5, 3))
+plt.bar(noms_presents, nb, color=["#4C72B0", "#55A868", "#C44E52"][:len(nb)])
+plt.title("Nombre d'images par classe")
+plt.ylabel("Nombre d'images")
+plt.tight_layout()
+plt.savefig("figures/distribution_classes.png", dpi=150)
+plt.show()
+
+# ---- 3 exemples par classe ----
+n_classes = len(classes_presentes)
+fig, axes = plt.subplots(n_classes, 3, figsize=(6, 2 * n_classes))
+
+# Gestion du cas d'une seule classe (axes devient 1D)
+if n_classes == 1:
+    axes = np.array([axes])
+
+for i, c in enumerate(classes_presentes):
+    indices = np.where(y == c)[0][:3]
+    for j, idx in enumerate(indices):
+        axes[i, j].imshow(images[idx])
+        axes[i, j].axis("off")
+        if j == 0:
+            axes[i, j].set_title(CLASS_NAMES[c], fontsize=10, loc="left")
+
+plt.tight_layout()
+plt.savefig("figures/exemples.png", dpi=150)
+plt.show()
+\end{lstlisting}
+
+\section*{9. Extraction des caractéristiques HOG + couleurs}
+\begin{lstlisting}
+def extraire_features(image):
+    """
+    Extrait un vecteur de caractéristiques à partir d'une image RGB.
+
+    - Normalisation [0, 1]
+    - HOG (formes / contours)
+    - Histogrammes de couleurs (R, G, B)
+    """
+    # 1) Normalisation
+    image = image.astype("float32") / 255.0
+
+    # 2) HOG sur l'image en niveaux de gris
+    gris = cv2.cvtColor(image, cv2.COLOR_RGB2GRAY)
+    f_hog = hog(
+        gris,
+        orientations=HOG_ORIENTATIONS,
+        pixels_per_cell=(16, 16),
+        cells_per_block=(2, 2),
+    )
+
+    # 3) Histogramme de couleurs (un par canal)
+    f_couleur = []
+    for canal in range(3):
+        hist, _ = np.histogram(image[:, :, canal], bins=HISTOGRAM_BINS, range=(0, 1))
+        hist = hist / (hist.sum() + 1e-8)   # Normalisation (évite division par zéro)
+        f_couleur.extend(hist)
+
+    # 4) Concaténation
+    return np.concatenate([f_hog, f_couleur])
+
+
+# Application à toutes les images
+X = np.array([extraire_features(img) for img in images])
+print("Matrice des caractéristiques X :", X.shape)
+print("(nombre d'échantillons × dimension des features)")
+\end{lstlisting}
+
+\section*{10. Séparation Train / Validation / Test}
+\begin{lstlisting}
+# Au lieu de dépendre du dossier d'origine (qui est vide pour valid/test à cause du plafond MAX_PAR_CLASSE),
+# on effectue une séparation Train (70 %) / Validation (15 %) / Test (15 %) robuste avec train_test_split.
+
+# 1. Séparer d'abord le Train (70 %) du reste (30 % pour Val + Test)
+X_train, X_temp, y_train, y_temp = train_test_split(
+    X, y,
+    test_size=0.30,
+    random_state=SEED,
+    stratify=y
+)
+
+# 2. Séparer équitablement le reste en Validation (15 % total) et Test (15 % total)
+X_val, X_test, y_val, y_test = train_test_split(
+    X_temp, y_temp,
+    test_size=0.50,
+    random_state=SEED,
+    stratify=y_temp
+)
+
+print("Train      :", len(X_train), "images")
+print("Validation :", len(X_val), "images")
+print("Test       :", len(X_test), "images")
+
+# Vérifier que les trois parties contiennent des données
+if len(X_train) == 0 or len(X_val) == 0 or len(X_test) == 0:
+    raise ValueError("Un des dossiers train, valid ou test est vide. Vérifiez le dataset Roboflow.")
+
+# Normaliser les caractéristiques.
+# Le scaler apprend uniquement à partir des données d'entraînement.
+scaler = StandardScaler()
+X_train = scaler.fit_transform(X_train)
+X_val = scaler.transform(X_val)
+X_test = scaler.transform(X_test)
+
+print("Normalisation terminée.")
+\end{lstlisting}
+
+\section*{11. Modèle KNN et sélection des paramètres}
+\begin{lstlisting}
+resultats_knn = []
+
+for k in [1, 3, 5, 7, 9, 11, 15]:
+    for distance in ["euclidean", "manhattan"]:
+        modele = KNeighborsClassifier(n_neighbors=k, metric=distance)
+        modele.fit(X_train, y_train)
+        acc = accuracy_score(y_val, modele.predict(X_val))
+        resultats_knn.append({"k": k, "distance": distance, "accuracy_val": acc})
+
+df_knn = pd.DataFrame(resultats_knn)
+print("Résultats de la validation KNN :")
+print(df_knn.round(3).to_string(index=False))
+
+# ---- Courbe de validation ----
+plt.figure(figsize=(6, 3.5))
+for distance in ["euclidean", "manhattan"]:
+    sous = df_knn[df_knn["distance"] == distance]
+    plt.plot(sous["k"], sous["accuracy_val"], marker="o", label=distance)
+plt.xlabel("k (nombre de voisins)")
+plt.ylabel("Accuracy sur la validation")
+plt.title("KNN : choix de k")
+plt.legend()
+plt.tight_layout()
+plt.savefig("figures/validation_knn.png", dpi=150)
+plt.show()
+
+# ---- Meilleurs hyperparamètres ----
+meilleur_knn = df_knn.sort_values("accuracy_val", ascending=False).iloc[0]
+print(f"\nMeilleur choix -> k = {int(meilleur_knn['k'])} | distance = {meilleur_knn['distance']}")
+
+knn = KNeighborsClassifier(
+    n_neighbors=int(meilleur_knn["k"]),
+    metric=meilleur_knn["distance"],
+)
+knn.fit(X_train, y_train)
+print("Modèle KNN final entraîné.")
+\end{lstlisting}
+
+\section*{12. Arbre de décision}
+\begin{lstlisting}
+resultats_arbre = []
+
+for profondeur in [3, 5, 7, 10, 15, 20]:
+    for critere in ["gini", "entropy"]:
+        modele = DecisionTreeClassifier(
+            max_depth=profondeur,
+            criterion=critere,
+            random_state=SEED,
+        )
+        modele.fit(X_train, y_train)
+        acc = accuracy_score(y_val, modele.predict(X_val))
+        resultats_arbre.append({
+            "profondeur": profondeur,
+            "critere": critere,
+            "accuracy_val": acc,
+        })
+
+df_arbre = pd.DataFrame(resultats_arbre)
+print("Résultats de la validation Arbre de décision :")
+print(df_arbre.round(3).to_string(index=False))
+
+# ---- Courbe de validation ----
+plt.figure(figsize=(6, 3.5))
+for critere in ["gini", "entropy"]:
+    sous = df_arbre[df_arbre["critere"] == critere]
+    plt.plot(sous["profondeur"], sous["accuracy_val"], marker="o", label=critere)
+plt.xlabel("Profondeur maximale")
+plt.ylabel("Accuracy sur la validation")
+plt.title("Arbre de décision : choix de la profondeur")
+plt.legend()
+plt.tight_layout()
+plt.savefig("figures/validation_arbre.png", dpi=150)
+plt.show()
+
+# ---- Meilleurs hyperparamètres ----
+meilleur_arbre = df_arbre.sort_values("accuracy_val", ascending=False).iloc[0]
+print(f"\nMeilleur choix -> profondeur = {int(meilleur_arbre['profondeur'])} | critère = {meilleur_arbre['critere']}")
+
+arbre = DecisionTreeClassifier(
+    max_depth=int(meilleur_arbre["profondeur"]),
+    criterion=meilleur_arbre["critere"],
+    random_state=SEED,
+)
+arbre.fit(X_train, y_train)
+print("Modèle Arbre de décision final entraîné.")
+\end{lstlisting}
+
+\section*{13. Naive Bayes (GaussianNB)}
+\begin{lstlisting}
+resultats_nb = []
+
+for lissage in [1e-9, 1e-7, 1e-5, 1e-3, 1e-1]:
+    modele = GaussianNB(var_smoothing=lissage)
+    modele.fit(X_train, y_train)
+    acc = accuracy_score(y_val, modele.predict(X_val))
+    resultats_nb.append({"var_smoothing": lissage, "accuracy_val": acc})
+
+df_nb = pd.DataFrame(resultats_nb)
+print("Résultats de la validation Naive Bayes :")
+print(df_nb.to_string(index=False))
+
+# ---- Meilleur hyperparamètre ----
+meilleur_nb = df_nb.sort_values("accuracy_val", ascending=False).iloc[0]
+print(f"\nMeilleur choix -> var_smoothing = {meilleur_nb['var_smoothing']}")
+
+nb = GaussianNB(var_smoothing=meilleur_nb["var_smoothing"])
+nb.fit(X_train, y_train)
+print("Modèle Naive Bayes final entraîné.")
+\end{lstlisting}
+
+\section*{14. Évaluation des modèles (jeu de test uniquement)}
+\begin{lstlisting}
+def evaluer(nom, modele):
+    """
+    Évalue un modèle sur le jeu de test et affiche / sauvegarde :
+    - classification_report
+    - matrice de confusion
+    - dictionnaire de métriques globales
+    """
+    y_pred = modele.predict(X_test)
+
+    print("=" * 55)
+    print(nom)
+    print(classification_report(
+        y_test, y_pred,
+        labels=classes_presentes,
+        target_names=noms_presents,
+        zero_division=0,
+    ))
+
+    # Matrice de confusion
+    cm = confusion_matrix(y_test, y_pred, labels=classes_presentes)
+    plt.figure(figsize=(4.5, 3.8))
+    sns.heatmap(
+        cm, annot=True, fmt="d", cmap="Blues",
+        xticklabels=noms_presents,
+        yticklabels=noms_presents,
+    )
+    plt.xlabel("Classe prédite")
+    plt.ylabel("Vraie classe")
+    plt.title("Matrice de confusion : " + nom)
+    plt.tight_layout()
+    nom_fichier = "figures/matrice_" + nom.replace(" ", "_") + ".png"
+    plt.savefig(nom_fichier, dpi=150)
+    plt.show()
+
+    return {
+        "Modèle": nom,
+        "Accuracy": accuracy_score(y_test, y_pred),
+        "Précision": precision_score(y_test, y_pred, average="macro", zero_division=0),
+        "Rappel": recall_score(y_test, y_pred, average="macro", zero_division=0),
+        "F1-score": f1_score(y_test, y_pred, average="macro", zero_division=0),
+    }
+
+
+# Évaluation des trois modèles
+res_knn   = evaluer("KNN", knn)
+res_arbre = evaluer("Arbre", arbre)
+res_nb    = evaluer("Naive Bayes", nb)
+\end{lstlisting}
+
+\section*{15. Comparaison des modèles}
+\begin{lstlisting}
+df_final = pd.DataFrame([res_knn, res_arbre, res_nb])
+print("Comparaison finale sur le jeu de test :")
+print(df_final.round(3).to_string(index=False))
+
+# ---- Graphique de comparaison ----
+df_final.set_index("Modèle")[["Accuracy", "Précision", "Rappel", "F1-score"]].plot(
+    kind="bar", figsize=(7, 4)
+)
+plt.title("Comparaison des modèles sur le jeu de test")
+plt.ylabel("Score")
+plt.ylim(0, 1)
+plt.xticks(rotation=0)
+plt.legend(loc="lower right")
+plt.tight_layout()
+plt.savefig("figures/comparaison_modeles.png", dpi=150)
+plt.show()
+\end{lstlisting}
+
+\section*{16. Exportation des résultats}
+\begin{lstlisting}
+# ---- CSV final ----
+df_final.round(3).to_csv("resultats.csv", index=False)
+print("-> resultats.csv sauvegardé")
+
+# ---- Helper pour LaTeX (remplace les _ qui posent problème) ----
+def enlever_underscores(df):
+    return df.rename(columns=lambda c: c.replace("_", " "))
+
+# Formatage spécial pour var_smoothing (notation scientifique)
+df_nb_tex = df_nb.copy()
+df_nb_tex["var_smoothing"] = df_nb_tex["var_smoothing"].map(lambda v: f"{v:.0e}")
+
+# ---- Tables LaTeX ----
+df_final.round(3).to_latex("table_resultats.tex", index=False)
+enlever_underscores(df_knn.round(3)).to_latex("table_knn.tex", index=False)
+enlever_underscores(df_arbre.round(3)).to_latex("table_arbre.tex", index=False)
+enlever_underscores(df_nb_tex.round(3)).to_latex("table_nb.tex", index=False)
+
+print("-> table_resultats.tex, table_knn.tex, table_arbre.tex, table_nb.tex sauvegardés")
+print("\nTous les graphiques sont dans le dossier figures/")
+print("Pipeline terminé avec succès.")
+\end{lstlisting}
+
+\section*{17. Sélection automatique du meilleur modèle}
+\begin{lstlisting}
+# Regrouper les trois modèles déjà entraînés
+modeles = {
+    "KNN": knn,
+    "Arbre de décision": arbre,
+    "Naive Bayes": nb
+}
+
+# Comparer les modèles sur le dossier de validation
+scores_validation = {}
+
+for nom, modele in modeles.items():
+    predictions = modele.predict(X_val)
+    score = accuracy_score(y_val, predictions)
+    scores_validation[nom] = score
+    print(f"{nom} : {score * 100:.2f} %")
+
+# Sélectionner le modèle avec le meilleur score de validation
+nom_meilleur = max(scores_validation, key=scores_validation.get)
+meilleur_modele = modeles[nom_meilleur]
+
+print("\nMeilleur modèle :", nom_meilleur)
+print("Précision sur la validation :", f"{scores_validation[nom_meilleur] * 100:.2f} %")
+\end{lstlisting}
+
+\section*{18. Tester une nouvelle image}
+\begin{lstlisting}
+def tester_une_image(chemin_image, modele, scaler):
+    """
+    Teste une photo et affiche la catégorie estimée.
+
+    IMPORTANT :
+    Pendant l'entraînement, le programme utilise des personnes découpées
+    à partir des annotations YOLO. Pour un test cohérent, choisissez une photo
+    où la personne est cadrée de façon similaire (personne bien visible,
+    sans plusieurs personnes et avec peu d'arrière-plan).
+    """
+
+    # 1. Lire la photo
+    image = cv2.imread(chemin_image)
+
+    if image is None:
+        print("Erreur : impossible de lire cette image. Vérifiez son chemin.")
+        return
+
+    # 2. Convertir BGR en RGB
+    image_rgb = cv2.cvtColor(image, cv2.COLOR_BGR2RGB)
+
+    # 3. Redimensionner comme les images d'entraînement
+    image_redim = cv2.resize(image_rgb, (IMG_SIZE, IMG_SIZE))
+
+    # 4. Extraire les mêmes caractéristiques que pendant l'entraînement
+    caracteristiques = extraire_features(image_redim)
+    caracteristiques = caracteristiques.reshape(1, -1)
+
+    # 5. Appliquer le scaler déjà entraîné
+    caracteristiques = scaler.transform(caracteristiques)
+
+    # 6. Prédire le numéro de classe
+    classe_predite = int(modele.predict(caracteristiques)[0])
+
+    # Utiliser la correspondance du fichier data.yaml
+    nom_classe = ID_VERS_NOM.get(classe_predite, "Classe inconnue")
+
+    # 7. Afficher la photo et la prédiction
+    plt.figure(figsize=(5, 5))
+    plt.imshow(image_rgb)
+    plt.title("Catégorie estimée : " + nom_classe)
+    plt.axis("off")
+    plt.show()
+
+    print("Catégorie estimée :", nom_classe)
+
+    # 8. Afficher les probabilités si le modèle les fournit
+    if hasattr(modele, "predict_proba"):
+        probabilites = modele.predict_proba(caracteristiques)[0]
+
+        print("\nProbabilités estimées :")
+        for classe, probabilite in zip(modele.classes_, probabilites):
+            nom = ID_VERS_NOM.get(int(classe), str(classe))
+            print(f"{nom} : {probabilite * 100:.2f} %")
+
+    print("\nAttention : une prédiction est une estimation. Elle peut être incorrecte,")
+    print("notamment si la photo est cadrée différemment des images d'entraînement.")
+
+
+# Exemple : tester une image déjà présente dans le dataset
+exemple_img = chemins[0]
+tester_une_image(exemple_img, meilleur_modele, scaler)
+\end{lstlisting}
+
+\section*{Tester une photo personnelle dans Google Colab}
+\begin{lstlisting}
+# Importer l'outil de téléversement de Google Colab
+from google.colab import files
+
+# Ouvrir une fenêtre pour choisir une photo sur votre ordinateur
+fichiers_importes = files.upload()
+
+# Vérifier qu'une photo a bien été sélectionnée
+if fichiers_importes:
+    chemin_photo = next(iter(fichiers_importes))
+
+    # Tester la photo avec le meilleur modèle
+    tester_une_image(chemin_photo, meilleur_modele, scaler)
+else:
+    print("Aucune image n'a été importée.")
+\end{lstlisting}
+
+\end{document}

@@ -1,0 +1,11 @@
+# Bibliothèques nécessaires au projet (pip install -r requirements.txt)
+roboflow          # téléchargement du dataset
+numpy             # calculs numériques
+pandas            # tableaux de résultats
+opencv-python     # lecture et traitement des images
+scikit-image      # descripteur HOG
+scikit-learn      # KNN, arbre de décision, Naive Bayes, métriques
+matplotlib        # graphiques
+seaborn           # matrices de confusion
+pyyaml            # lecture de data.yaml
+jupyter           # exécution du notebook

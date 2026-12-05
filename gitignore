@@ -1,0 +1,32 @@
+# --- Dataset Roboflow (ne pas publier) ---
+dataset/
+Child/
+*-yolov8*/
+*.zip
+
+# --- Clés et secrets (ne jamais publier) ---
+.env
+*.key
+secrets.*
+
+# --- Python ---
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+venv/
+.venv/
+
+# --- Fichiers temporaires LaTeX ---
+*.aux
+*.log
+*.out
+*.toc
+*.lof
+*.lot
+*.fls
+*.fdb_latexmk
+*.synctex.gz
+
+# --- Système ---
+.DS_Store
+Thumbs.db
