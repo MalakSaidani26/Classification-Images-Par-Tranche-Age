@@ -384,4 +384,4 @@ Le chapitre 5 présente les trois modèles et le chapitre 9 teste une nouvelle i
 
 - **Auteur** : Malak Saidani
 - **Données** : *Child / Adult / Elderly Classification Dataset*, Roboflow Universe (auteur : kpz2), licence libre pour un usage éducatif. Consultez la page du dataset pour les conditions exactes d'utilisation.
-- **Projet** : réalisé dans un cadre pédagogique.
+
