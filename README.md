@@ -1,10 +1,8 @@
 # Classification d'images par tranche d'âge : Enfant / Adulte / Âgé
 
-Projet de Data Science réalisé par **Malak Saidani**.
 
 À partir d'une image contenant une personne, ce projet détermine si la personne est un **enfant**, un **adulte** ou une **personne âgée**. Il utilise des méthodes de Machine Learning classiques (sans réseau de neurones) : extraction de caractéristiques **HOG** et **histogrammes de couleurs**, puis comparaison de trois modèles : **KNN**, **Arbre de décision** et **Naive Bayes**.
 
-Dépôt GitHub : <https://github.com/MalakSaidani26/Classification-Images-Par-Tranche-Age.git>
 
 ---
 
