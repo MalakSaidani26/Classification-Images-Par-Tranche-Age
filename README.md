@@ -27,7 +27,6 @@
 
 ## 1. Objectifs
 
-Ce projet a un but pédagogique. Il met en pratique les étapes d'un projet de data science :
 
 - préparer un jeu de données d'images (découpage, filtrage, redimensionnement, normalisation) ;
 - extraire des caractéristiques utiles (HOG et couleurs) ;
@@ -248,7 +247,7 @@ api_key = os.environ.get("ROBOFLOW_API_KEY") or getpass("Clé API Roboflow : ")
 rf = Roboflow(api_key=api_key)
 ```
 
-> **Sécurité** : ne publiez **jamais** votre clé API sur GitHub. Si une clé a déjà été écrite dans le notebook et publiée, supprimez-la du fichier et **régénérez-la** dans Roboflow, car elle reste visible dans l'historique Git.
+
 
 Le fichier `.gitignore` du dépôt empêche déjà d'envoyer sur GitHub :
 
